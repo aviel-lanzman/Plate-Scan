@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../services/plate_camera.dart';
 import '../widgets/camera_error_view.dart';
+import '../widgets/camera_zoom.dart';
 
 /// Camera hosting shared by the scan screens: owns the [PlateCamera], starts
 /// it, releases it when the app goes to the background, and shows the error
@@ -97,6 +98,17 @@ mixin PlateCameraHost<T extends StatefulWidget>
           ? 'אין הרשאה למצלמה. אפשר אותה בהגדרות המכשיר.'
           : description ?? 'המצלמה לא הופעלה. נסה שוב.';
     });
+  }
+
+  /// Pinch-to-zoom and zoom buttons, laid over the preview. Shows nothing
+  /// while the camera is off or cannot zoom.
+  Widget buildZoomLayer() {
+    return CameraZoomLayer(
+      zoom: camera.zoom,
+      minZoom: camera.minZoom,
+      maxZoom: camera.canZoom ? camera.maxZoom : camera.minZoom,
+      onZoom: (level) => unawaited(camera.setZoom(level)),
+    );
   }
 
   /// The error state; only call when [cameraError] is not null.

@@ -179,6 +179,7 @@ class _SingleScanScreenState extends State<SingleScanScreen>
               right: 16,
               child: _Hint('כוון את המצלמה ללוחית הרישוי'),
             ),
+            buildZoomLayer(),
           ],
           if (confirmed != null)
             Align(

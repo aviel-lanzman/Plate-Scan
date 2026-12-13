@@ -13,6 +13,8 @@
 - **כוון וצלם**: סורק עד שמספר מאושר (3 מתוך 6 פריימים), מאפשר לתקן אותו ובודק.
 - **סריקה רציפה**: לנוסע בלבד. בודק כל לוחית חדשה ומתריע ברטט, צליל ובאנר על רכב שירד מהכביש או לא פעיל.
 
+בשני המצבים אפשר לעשות זום בצביטה על התמונה או בכפתורים בצד (1×, 2×, 5×, לפי מה שהמצלמה תומכת). הזום נעשה במצלמה עצמה, כך שגם הזיהוי רץ על התמונה המוגדלת.
+
 ## הרצה
 
 ```bash
@@ -27,7 +29,8 @@ iOS: יעד מינימלי 15.5 (דרישת ML Kit). צריך Mac ו-`pod instal
 
 - `lib/services/plate_parser.dart`: חילוץ מספר מטקסט OCR, והצבעה בין פריימים
 - `lib/services/vehicle_lookup_service.dart`: שאילתות data.gov.il ולוגיקת סטטוס
-- `lib/services/plate_camera.dart`: זרם מצלמה ו-ML Kit
+- `lib/services/plate_camera.dart`: זרם מצלמה, זום ו-ML Kit
+- `lib/widgets/camera_zoom.dart`: זום בצביטה וכפתורי זום מעל התמונה
 - `lib/screens/stolen_check_screen.dart`: WebView לאתר המשטרה
 - `lib/services/report_service.dart`: חיוג, SMS, מיקום ושיתוף
 - `lib/services/report_photos.dart`: שמירת הפריימים שבהם נקראה הלוחית כ-JPEG לדיווח
