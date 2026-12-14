@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// A full-size layer over the camera preview: pinch anywhere to zoom, or tap
