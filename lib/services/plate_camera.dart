@@ -29,6 +29,20 @@ class PlateCamera {
 
   CameraController? get controller => _controller;
 
+  /// The zoom ratio the user picked. It is kept across a restart of the
+  /// camera (e.g. after the app was in the background) and re-applied.
+  final zoom = ValueNotifier<double>(1);
+  double _minZoom = 1;
+  double _maxZoom = 1;
+  bool _settingZoom = false;
+  double? _pendingZoom;
+
+  /// The zoom range of the running camera; both are 1 while it is off or
+  /// when it cannot zoom.
+  double get minZoom => _minZoom;
+  double get maxZoom => _maxZoom;
+  bool get canZoom => isRunning && _maxZoom > _minZoom;
+
   bool get isRunning => _controller?.value.isInitialized ?? false;
 
   /// Recent frames in which [plate] was read, oldest first.
@@ -68,11 +82,59 @@ class PlateCamera {
     _controller = controller;
     try {
       await controller.initialize();
+      await _readZoomRange(controller);
       await controller.startImageStream(_onFrame);
     } on Object {
       _controller = null;
       await controller.dispose();
       rethrow;
+    }
+  }
+
+  /// Reads the zoom range and re-applies the last zoom. A camera that cannot
+  /// report its range still scans, just without zoom.
+  Future<void> _readZoomRange(CameraController controller) async {
+    try {
+      final min = await controller.getMinZoomLevel();
+      final max = await controller.getMaxZoomLevel();
+      _minZoom = min;
+      _maxZoom = max < min ? min : max;
+      final level = zoom.value.clamp(_minZoom, _maxZoom).toDouble();
+      zoom.value = level;
+      if (level != 1) await controller.setZoomLevel(level);
+    } on Object catch (e) {
+      debugPrint('PlateCamera: zoom range failed: $e');
+      _minZoom = 1;
+      _maxZoom = 1;
+      zoom.value = 1;
+    }
+  }
+
+  /// Sets the zoom ratio, clamped to what the camera supports. The camera
+  /// itself zooms, so the frames sent to OCR are zoomed too. Calls made while
+  /// a change is in progress (a pinch sends many) collapse into the latest.
+  Future<void> setZoom(double level) async {
+    if (!canZoom) return;
+    final target = level.clamp(_minZoom, _maxZoom).toDouble();
+    zoom.value = target;
+    _pendingZoom = target;
+    if (_settingZoom) return;
+    _settingZoom = true;
+    try {
+      while (_pendingZoom != null) {
+        final next = _pendingZoom!;
+        _pendingZoom = null;
+        final controller = _controller;
+        if (controller == null || !controller.value.isInitialized) break;
+        try {
+          await controller.setZoomLevel(next);
+        } on Object catch (e) {
+          debugPrint('PlateCamera: zoom failed: $e');
+        }
+      }
+    } finally {
+      _pendingZoom = null;
+      _settingZoom = false;
     }
   }
 
@@ -84,6 +146,8 @@ class PlateCamera {
     final controller = _controller;
     _controller = null;
     _recent.clear();
+    _minZoom = 1;
+    _maxZoom = 1;
     if (controller == null) return;
     if (controller.value.isStreamingImages) {
       await controller.stopImageStream();
@@ -93,6 +157,7 @@ class PlateCamera {
 
   Future<void> dispose() async {
     await stop();
+    zoom.dispose();
     await _recognizer.close();
   }
 

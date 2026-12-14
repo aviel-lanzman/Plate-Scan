@@ -287,8 +287,10 @@ class _ContinuousScanScreenState extends State<ContinuousScanScreen>
               children: [
                 if (cameraError != null)
                   buildCameraError()
-                else
+                else ...[
                   CameraView(camera.controller),
+                  buildZoomLayer(),
+                ],
                 if (alert != null)
                   Positioned(
                     top: 8,
