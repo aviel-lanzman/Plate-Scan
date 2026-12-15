@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show SocketException;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -107,6 +108,22 @@ void main() {
     test('network error failed', () async {
       expect(
         await run(MockClient((_) async => throw http.ClientException('down'))),
+        FeedbackOutcome.failed,
+      );
+    });
+
+    test('thrown IO error failed', () async {
+      expect(
+        await run(MockClient((_) async => throw const SocketException('x'))),
+        FeedbackOutcome.failed,
+      );
+    });
+
+    test('201 with a non-UTF-8 body failed', () async {
+      expect(
+        await run(
+          MockClient((_) async => http.Response.bytes([0xff, 0xfe], 201)),
+        ),
         FeedbackOutcome.failed,
       );
     });

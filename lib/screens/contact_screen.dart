@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 
 import '../services/feedback_service.dart';
 
@@ -20,9 +21,11 @@ const _rateLimitedText =
 
 /// Message form that goes straight to the developer.
 class ContactScreen extends StatefulWidget {
-  const ContactScreen({super.key, required this.service, this.platform});
+  const ContactScreen({super.key, this.client, this.platform});
 
-  final FeedbackService service;
+  /// HTTP client for the request (tests inject one); the screen owns the
+  /// service built on it and closes it.
+  final http.Client? client;
 
   /// Device type sent with the message; the running platform when null.
   final String? platform;
@@ -32,6 +35,7 @@ class ContactScreen extends StatefulWidget {
 }
 
 class _ContactScreenState extends State<ContactScreen> {
+  late final FeedbackService _service = FeedbackService(client: widget.client);
   final _message = TextEditingController();
   final _contact = TextEditingController();
   FeedbackKind _kind = FeedbackKind.suggestion;
@@ -43,6 +47,7 @@ class _ContactScreenState extends State<ContactScreen> {
   void dispose() {
     _message.dispose();
     _contact.dispose();
+    _service.close();
     super.dispose();
   }
 
@@ -61,7 +66,7 @@ class _ContactScreenState extends State<ContactScreen> {
       _sending = true;
       _status = null;
     });
-    final outcome = await widget.service.send(
+    final outcome = await _service.send(
       kind: _kind,
       message: _message.text,
       contact: _contact.text,

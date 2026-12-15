@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../services/feedback_service.dart';
 import '../services/report_service.dart';
 import '../util/app_name.dart';
 import 'contact_screen.dart';
@@ -81,9 +80,7 @@ class AboutScreen extends StatelessWidget {
             trailing: const Icon(Icons.chevron_left),
             onTap: () => Navigator.push(
               context,
-              MaterialPageRoute<void>(
-                builder: (_) => ContactScreen(service: FeedbackService()),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const ContactScreen()),
             ),
           ),
           ListTile(

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HandshakeException;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,7 +8,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:plate_scan/screens/about_screen.dart';
 import 'package:plate_scan/screens/contact_screen.dart';
-import 'package:plate_scan/services/feedback_service.dart';
 import 'package:plate_scan/services/report_service.dart';
 
 const _sent = 'ההודעה נשלחה. תודה!';
@@ -15,14 +15,21 @@ const _failed = 'ההודעה לא נשלחה. הטקסט נשמר כאן, אפ�
 const _limited = 'נשלחו הרבה הודעות בזמן קצר. אפשר לנסות שוב בעוד כמה דקות.';
 const _empty = 'צריך לכתוב הודעה לפני השליחה.';
 
-Future<void> _pump(WidgetTester tester, MockClient client) => tester.pumpWidget(
-  MaterialApp(
-    home: ContactScreen(
-      service: FeedbackService(client: client),
-      platform: 'android',
-    ),
-  ),
-);
+class _CloseCounter extends MockClient {
+  _CloseCounter() : super((_) async => http.Response('{}', 502));
+
+  int closed = 0;
+
+  @override
+  void close() => closed++;
+}
+
+Future<void> _pump(WidgetTester tester, http.Client client) =>
+    tester.pumpWidget(
+      MaterialApp(
+        home: ContactScreen(client: client, platform: 'android'),
+      ),
+    );
 
 Finder get _messageField => find.widgetWithText(TextField, 'ההודעה');
 Finder get _contactField =>
@@ -81,7 +88,14 @@ void main() {
   });
 
   testWidgets('502 shows failure and keeps the typed text', (tester) async {
-    await _pump(tester, MockClient((_) async => http.Response('{}', 502)));
+    var requests = 0;
+    await _pump(
+      tester,
+      MockClient((_) async {
+        requests++;
+        return http.Response('{}', 502);
+      }),
+    );
     await tester.enterText(_messageField, 'שלום');
     await tester.enterText(_contactField, '050');
     await tester.tap(find.text('שליחה'));
@@ -89,6 +103,9 @@ void main() {
     expect(find.text(_failed), findsOneWidget);
     expect(_text(_messageField), 'שלום');
     expect(_text(_contactField), '050');
+    await tester.tap(find.text('שליחה'));
+    await tester.pumpAndSettle();
+    expect(requests, 2);
   });
 
   testWidgets('network error shows failure and keeps the typed text', (
@@ -103,6 +120,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(_failed), findsOneWidget);
     expect(_text(_messageField), 'שלום');
+  });
+
+  testWidgets('IO error and a non-UTF-8 201 body fail, send stays usable', (
+    tester,
+  ) async {
+    var requests = 0;
+    await _pump(
+      tester,
+      MockClient((_) async {
+        requests++;
+        if (requests == 1) throw const HandshakeException('tls');
+        return http.Response.bytes([0xff, 0xfe, 0xfd], 201);
+      }),
+    );
+    await tester.enterText(_messageField, 'שלום');
+    await tester.tap(find.text('שליחה'));
+    await tester.pumpAndSettle();
+    expect(find.text(_failed), findsOneWidget);
+    await tester.tap(find.text('שליחה'));
+    await tester.pumpAndSettle();
+    expect(requests, 2);
+    expect(find.text(_failed), findsOneWidget);
+    expect(find.text('שליחה'), findsOneWidget);
+    expect(_text(_messageField), 'שלום');
+  });
+
+  testWidgets('input caps: message 4000, contact 200', (tester) async {
+    await _pump(tester, MockClient((_) async => http.Response('{}', 502)));
+    await tester.enterText(_messageField, 'a' * 4001);
+    await tester.enterText(_contactField, 'b' * 201);
+    expect(_text(_messageField).length, 4000);
+    expect(_text(_contactField).length, 200);
   });
 
   testWidgets('429 shows the rate limit text and keeps the text', (
@@ -157,6 +206,15 @@ void main() {
     expect(find.text(_sent), findsOneWidget);
   });
 
+  testWidgets('the screen closes the client when it is removed', (
+    tester,
+  ) async {
+    final client = _CloseCounter();
+    await _pump(tester, client);
+    await tester.pumpWidget(const SizedBox());
+    expect(client.closed, 1);
+  });
+
   testWidgets('cancel closes the form without sending', (tester) async {
     var requests = 0;
     final client = MockClient((_) async {
@@ -170,8 +228,7 @@ void main() {
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute<void>(
-                builder: (_) =>
-                    ContactScreen(service: FeedbackService(client: client)),
+                builder: (_) => ContactScreen(client: client),
               ),
             ),
             child: const Text('open'),

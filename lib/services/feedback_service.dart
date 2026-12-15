@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show IOException;
 
 import 'package:http/http.dart' as http;
 
@@ -16,15 +17,6 @@ enum FeedbackKind {
 }
 
 enum FeedbackOutcome { sent, rateLimited, failed }
-
-class FeedbackException implements Exception {
-  FeedbackException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => 'FeedbackException: $message';
-}
 
 /// Limits of the inbox endpoint (spec: message 1..4000 after trimming,
 /// contact at most 200).
@@ -102,18 +94,20 @@ class FeedbackService {
       return outcome;
     } on http.ClientException {
       return FeedbackOutcome.failed;
+    } on IOException {
+      // Includes HandshakeException and SocketException.
+      return FeedbackOutcome.failed;
     } on TimeoutException {
+      return FeedbackOutcome.failed;
+    } on FormatException {
+      // Response.body decodes the bytes, and jsonDecode parses them.
       return FeedbackOutcome.failed;
     }
   }
 
   bool _hasId(String responseBody) {
-    try {
-      final decoded = jsonDecode(responseBody);
-      return decoded is Map<String, dynamic> && decoded['id'] is num;
-    } on FormatException {
-      return false;
-    }
+    final decoded = jsonDecode(responseBody);
+    return decoded is Map<String, dynamic> && decoded['id'] is num;
   }
 
   void close() => _client.close();
