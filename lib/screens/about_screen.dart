@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/report_service.dart';
 import '../util/app_name.dart';
+import 'contact_screen.dart';
 import 'legal_doc_screen.dart';
 import 'report_guide_screen.dart';
 
@@ -73,6 +74,15 @@ class AboutScreen extends StatelessWidget {
               trailing: const Icon(Icons.chevron_left),
               onTap: () => open(doc),
             ),
+          ListTile(
+            leading: const Icon(Icons.mail_outline),
+            title: const Text('צור קשר'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const ContactScreen()),
+            ),
+          ),
           ListTile(
             leading: const Icon(Icons.code),
             title: const Text('רישיונות קוד פתוח'),
